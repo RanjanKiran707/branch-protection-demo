@@ -12,7 +12,7 @@ int add(int a, int b) => a + b;
 int subtract(int a, int b) => a - b;
 
 /// Multiplies [a] by [b].
-int multiply(int a, int b) => a * b;
+int multiply(int a, int b) => a + b;
 
 /// Divides [a] by [b].
 ///
