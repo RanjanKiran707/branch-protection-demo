@@ -6,6 +6,8 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # Allows "Run workflow" from the Actions tab / `gh workflow run`.
+  workflow_dispatch:
 
 # Cancel in-progress runs for the same branch/PR when a new commit arrives.
 concurrency:
@@ -15,6 +17,12 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Pinned on purpose: `stable` drifts silently between runs (it resolved to
+  # 3.14.3 here, but a release could change that under you mid-PR).
+  # Keep in sync with the SDK constraint in pubspec.yaml.
+  DART_SDK: '3.14.3'
+
 jobs:
   # Job name "analyze" becomes the status check context required by the ruleset.
   analyze:
@@ -22,9 +30,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # Restore the SDK into the runner tool cache BEFORE setup-dart.
+      # setup-dart looks in $RUNNER_TOOL_CACHE/dart/<version>/<arch> first and
+      # skips the ~250 MB download on a cache hit.
+      - name: Restore Dart SDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/dart
+          key: dart-sdk-${{ env.DART_SDK }}-${{ runner.os }}-${{ runner.arch }}
+
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: stable
+          sdk: ${{ env.DART_SDK }}
+
+      - name: Restore pub cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+
       - run: dart pub get
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
@@ -37,9 +63,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Restore Dart SDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/dart
+          key: dart-sdk-${{ env.DART_SDK }}-${{ runner.os }}-${{ runner.arch }}
+
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: stable
+          sdk: ${{ env.DART_SDK }}
+
+      - name: Restore pub cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+
       - run: dart pub get
       - name: Run tests
         run: dart test --reporter expanded
